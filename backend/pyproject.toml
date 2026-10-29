@@ -1,0 +1,106 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bitrex"
+version = "0.0.0"
+description = "Bitrex — crypto futures paper trading simulator (backend). Scaffold only: no application logic implemented."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "UNLICENSED" }
+authors = [{ name = "Bitrex backend (Person A)" }]
+
+# Minimal, deliberate dependency set.
+# Auth libraries (password hashing, token signing) are intentionally NOT listed yet:
+# the authentication strategy is DECISION REQUIRED (docs/DECISIONS.md ADR-017).
+# Add them with the ADR, not before it.
+dependencies = [
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "pydantic>=2.9,<3.0",
+    "pydantic-settings>=2.6,<3.0",
+    "sqlalchemy[asyncio]>=2.0.36,<3.0",
+    "alembic>=1.14,<2.0",
+    "asyncpg>=0.30,<1.0",
+]
+
+[dependency-groups]
+# PEP 735 dependency group: `uv sync` installs this by default.
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-asyncio>=0.24,<1.0",
+    "httpx>=0.28,<1.0",
+    "ruff>=0.8,<1.0",
+    "mypy>=1.13,<2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bitrex"]
+
+# ---------------------------------------------------------------------------
+# Ruff — linting and formatting
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # import sorting
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "SIM",  # simplify
+    "ASYNC",# async correctness
+    "S",    # bandit-style security checks
+    "RUF",  # ruff-specific
+]
+ignore = [
+    "S101",  # assert is fine in tests (see per-file ignores below)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]  # asserts and dummy credentials in tests
+
+[tool.ruff.lint.isort]
+known-first-party = ["bitrex"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ---------------------------------------------------------------------------
+# mypy — strict on the application package
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["bitrex"]
+strict = true
+warn_unreachable = true
+warn_unused_ignores = true
+disallow_any_unimported = true
+show_error_codes = true
+pretty = true
+
+# Narrow, commented relaxations only. Never set ignore_missing_imports = true globally.
+[[tool.mypy.overrides]]
+module = ["asyncpg.*"]
+ignore_missing_imports = true   # asyncpg ships no py.typed marker as of 0.30
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config"]
+asyncio_mode = "auto"
+markers = [
+    "integration: requires a real PostgreSQL instance",
+    "architecture: static import-boundary checks",
+]

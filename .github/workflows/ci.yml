@@ -1,0 +1,68 @@
+name: scaffold-checks
+
+# These checks are meaningful for the CURRENT state of the repository: documentation consistency,
+# architectural import boundaries, Python syntax, and secret hygiene.
+#
+# Deliberately absent: build, test, and deploy jobs. There is no application code and no test suite yet,
+# so such jobs would either fail or pass vacuously. They are added when the corresponding code exists —
+# see docs/DEVELOPMENT.md section 9 for the honest command-status table.
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    name: Docs, architecture, and hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Documentation consistency
+        # Verifies relative links, anchors, ADR references, error-code uniqueness,
+        # required structure, and that docs/ADMIN.md references only endpoints in docs/API.md.
+        run: python scripts/check_docs.py
+
+      - name: Backend layer boundaries
+        # AST-based import check: domain/application purity, no infrastructure imports outside
+        # presentation/wiring, no framework imports in domain/application.
+        run: python backend/scripts/check_architecture.py
+
+      - name: Python syntax check
+        # Compiles every Python file without importing third-party dependencies.
+        run: python -m compileall -q backend/src backend/scripts backend/tests scripts
+
+      - name: No tracked environment files
+        # .env.example must be tracked; real .env files must never be.
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch backend/.env.example >/dev/null 2>&1; then
+            echo "backend/.env.example is tracked (expected)"
+          else
+            echo "::error::backend/.env.example is not tracked; it must be committed"
+            exit 1
+          fi
+          if git ls-files --error-unmatch frontend/.env.example >/dev/null 2>&1; then
+            echo "frontend/.env.example is tracked (expected)"
+          else
+            echo "::error::frontend/.env.example is not tracked; it must be committed"
+            exit 1
+          fi
+          leaked=$(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.local$' || true)
+          if [ -n "$leaked" ]; then
+            echo "::error::tracked environment files found (must not be committed):"
+            echo "$leaked"
+            exit 1
+          fi
+          echo "no tracked environment files"
