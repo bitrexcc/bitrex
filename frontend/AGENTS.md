@@ -76,9 +76,11 @@ Rules:
 ## 4. Types and the contract
 
 - `docs/API.md` is authoritative. Do not invent fields, statuses, or error codes.
-- `types/api.ts` holds shared envelopes only. Resource types will be generated from the backend's
-  OpenAPI document into `types/api/` (ADR-0025) when routes exist. Until then, do not hand-write
-  resource interfaces that duplicate the contract — wait for the endpoint, or raise a change request.
+- `types/api.ts` holds the shared envelopes; `types/contract.ts` is the typed projection of
+  `docs/API.md` §7 used while the backend has no OpenAPI document. Generate resource types from that
+  document into `types/api/` once routes exist (ADR-0025) and delete the hand-written projection.
+  Until then, every field in the projection must trace to a documented schema; never invent one —
+  raise a change request instead.
 - Enum handling: render unknown values neutrally ("Unknown") instead of crashing; never assume a
   closed set.
 - Nullability is meaningful: `null` is "not applicable/unknown", never "zero".
@@ -166,17 +168,23 @@ list is paginated or capped), unauthorised, and stale (when the API marks data s
 
 ---
 
-## 11. Commands (working today)
+## 11. Commands
+
+All of the following run against the implemented frontend:
 
 ```bash
 npm ci
-npx tsc --noEmit
-npm run lint
-npm run format:check
+npx tsc --noEmit        # strict type-check
+npm run lint            # ESLint
+npm run format:check    # Prettier (Markdown excluded)
+npm run test            # Vitest + Testing Library
+npm run build           # Next.js production build
+npm run dev             # dev server; demo data mode by default
 ```
 
-Not working yet, by design: `npm run dev` (no routes), `npm run build` (no pages), `npm run test`
-(no tests). Do not add placeholders to make these pass; report the real state.
+Demo mode (`NEXT_PUBLIC_DATA_MODE=mock`) is development-only unless a production build also sets
+`NEXT_PUBLIC_ALLOW_MOCK=true`; a production build otherwise refuses demo data. API mode never falls
+back to fixtures. Report the real result of every check; do not add placeholders to make one pass.
 
 ---
 
