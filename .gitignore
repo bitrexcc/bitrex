@@ -1,0 +1,111 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.installed.cfg
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+.python-version
+
+# Test / type / lint caches and output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+nosetests.xml
+.tox/
+.hypothesis/
+
+# ---- Node ----
+node_modules/
+.pnp
+.pnp.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.eslintcache
+*.tsbuildinfo
+next-env.d.ts
+
+# Build output
+.next/
+out/
+build/
+dist/
+.turbo/
+.vercel/
+
+# Test / coverage output
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# ---- Environment and secrets ----
+# Never ignore the documented templates.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets.json
+credentials.json
+
+# ---- Local data ----
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+pg_data/
+postgres-data/
+*.dump
+*.backup
+*.sql.gz
+dumps/
+uploads/
+
+# ---- Logs and temporary files ----
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# ---- IDE / editors ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.iml
+
+# ---- OS ----
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# ---- Agent / tool scratch ----
+.agent/
+.freebuff/

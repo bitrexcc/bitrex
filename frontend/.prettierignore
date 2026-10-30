@@ -1,0 +1,11 @@
+# Markdown documentation is hand-authored (tables, wrapped prose, ASCII diagrams) and is not
+# reformatted by Prettier; `docs/` is owned by the repository maintainers, not this workspace.
+*.md
+.next/
+out/
+build/
+coverage/
+node_modules/
+package-lock.json
+next-env.d.ts
+*.tsbuildinfo

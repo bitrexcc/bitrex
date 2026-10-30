@@ -1,0 +1,47 @@
+# Normalise text files to LF in the repository, independent of the contributor's OS.
+* text=auto eol=lf
+
+# Explicit text types (diff-friendly, LF).
+*.md      text eol=lf diff=markdown
+*.py      text eol=lf
+*.toml    text eol=lf
+*.json    text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.sql     text eol=lf
+*.sh      text eol=lf
+*.ts      text eol=lf
+*.tsx     text eol=lf
+*.js      text eol=lf
+*.jsx     text eol=lf
+*.mjs     text eol=lf
+*.css     text eol=lf
+*.html    text eol=lf
+*.txt     text eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+
+# Binary assets — never normalise or text-diff these.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.gif     binary
+*.webp    binary
+*.avif    binary
+*.ico     binary
+*.pdf     binary
+*.woff    binary
+*.woff2   binary
+*.ttf     binary
+*.otf     binary
+*.zip     binary
+*.gz      binary
+
+# Lockfiles and generated artefacts: present but not worth review noise.
+package-lock.json  -diff linguist-generated=true
+uv.lock            -diff linguist-generated=true
+
+# Keep migration files fully diffable and reviewable.
+backend/migrations/** -linguist-generated
