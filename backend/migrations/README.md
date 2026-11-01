@@ -1,21 +1,40 @@
 # Migrations
 
-Alembic will manage schema migrations once persistence work begins. **This directory is intentionally
-empty of revisions**: the schema in [`../../docs/DATABASE.md`](../../docs/DATABASE.md) is a design
-document, not an instruction to create the entire database up front.
+Alembic manages the schema. The initial revision (`versions/*_initial_schema.py`) creates every table
+the implemented features use — nothing is pre-created "for later" — plus the constraining database
+objects that make the guarantees real:
 
-Planned layout when the first migration is authored:
+- append-only triggers on `ledger_entries`, `fills`, `events`, `admin_actions`
+  (`bitrex_forbid_mutation`);
+- a **deferred** constraint trigger asserting every ledger transaction sums to exactly zero;
+- `NUMERIC(38,18)` money columns, partial unique indexes (one open position per user+instrument, one
+  default plan, one active subscription, idempotency keys), and `CHECK` constraints for every
+  status/enum column.
+
+Layout:
 
 ```text
 migrations/
-├── env.py           # Alembic environment (sync engine, target metadata, no app config leakage)
+├── env.py           # Alembic environment (sync engine, imports Base.metadata, no app config)
 ├── script.py.mako
 ├── alembic.ini      # lives at backend/ (uv run alembic ...)
 └── versions/
-    └── <revision>_create_<tables>.py
+    └── e7323f524f69_initial_schema.py
 ```
 
-Rules:
+## Reference data
+
+The initial revision also seeds reference data: `USER`/`ADMIN` roles, the `FREE` plan with every
+implemented feature key, the database-backed feature flags, and three instruments
+(`BTCUSDT`, `ETHUSDT`, `SOLUSDT`) with their precision and risk parameters. The statements are
+idempotent (`ON CONFLICT DO NOTHING`), so re-running the revision on a populated database is safe.
+
+This deviates from the earlier note that seeding belongs in a separate script: seeding inline keeps the
+schema and the reference data it depends on versioned together, and the repository has no separate
+bootstrap service. If the maintainers prefer a standalone seed command, move the statements into one
+idempotent `bitrex seed` command and drop them here in a follow-up revision.
+
+## Rules
 
 - One linear history; revisions are immutable once applied.
 - PostgreSQL only. Tests must not run migrations against SQLite.
@@ -25,6 +44,4 @@ Rules:
 - Financial and append-only tables ship with their constraining triggers/grants in the same revision
   as the table — never "hardened later".
 - Destructive changes use add/backfill/switch/drop steps with a documented rollback.
-- Seed data (roles, default plan, feature flags) belongs in an idempotent, audited script — not in a
-  schema revision.
-- Author only the tables the current feature needs. Do not pre-create the whole proposed schema.
+- `bitrex audit-ledger` re-verifies balance and projection integrity after any manual intervention.

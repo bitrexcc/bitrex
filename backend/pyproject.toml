@@ -16,7 +16,13 @@ dependencies = [
   "alembic>=1.13",
   "psycopg[binary]>=3.2",
   "uvicorn>=0.30",
+  # Argon2id password hashing (docs/SECURITY.md §2) and JWT access tokens (ADR-0005).
+  "argon2-cffi>=23.1",
+  "pyjwt>=2.9",
 ]
+
+[project.scripts]
+bitrex = "bitrex.cli:main"
 
 [dependency-groups]
 dev = [
