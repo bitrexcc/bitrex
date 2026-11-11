@@ -1,0 +1,102 @@
+# Bitrex — self-hosted stack (PostgreSQL + backend + frontend).
+#
+# Written for Portainer: create a Stack, point it at this repository, and set the environment
+# variables listed in `.env.example` (or paste them into the Stack's "Environment variables" panel).
+#
+# Run locally from the repository root:
+#     cp .env.example .env      # then edit the two secrets
+#     docker compose up --build
+#
+# Ports:  frontend → 3000, backend → 8000, PostgreSQL is not published (internal network only).
+# The backend applies Alembic migrations on start-up; the frontend is served by `next start`.
+
+name: bitrex
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bitrex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-bitrex}
+    volumes:
+      - bitrex-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+    image: bitrex-backend:0.1.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # --- runtime ---
+      BITREX_ENV: ${BITREX_ENV:-production}
+      BITREX_LOG_LEVEL: ${BITREX_LOG_LEVEL:-INFO}
+      # --- database (service DNS name `db`, so never "localhost") ---
+      BITREX_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bitrex}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-bitrex}
+      # --- authentication (required, no defaults: production refuses placeholders) ---
+      BITREX_JWT_SECRET: ${BITREX_JWT_SECRET:?BITREX_JWT_SECRET must be set}
+      BITREX_SESSION_IP_HASH_SECRET: ${BITREX_SESSION_IP_HASH_SECRET:?BITREX_SESSION_IP_HASH_SECRET must be set}
+      BITREX_REFRESH_COOKIE_SECURE: ${BITREX_REFRESH_COOKIE_SECURE:-true}
+      # --- http: must contain the browser origin of the frontend ---
+      BITREX_CORS_ORIGINS: ${BITREX_CORS_ORIGINS:-http://localhost:3000}
+      # --- market data: `simulation` needs no external calls; `binance` is read-only public REST ---
+      BITREX_MARKET_DATA_PROVIDER: ${BITREX_MARKET_DATA_PROVIDER:-simulation}
+      BITREX_SIMULATION_PRICES: ${BITREX_SIMULATION_PRICES:-BTCUSDT=65000.00,ETHUSDT=3200.00,SOLUSDT=150.00}
+      # --- virtual funds and trading loop ---
+      BITREX_BOOTSTRAP_INITIAL_BALANCE: ${BITREX_BOOTSTRAP_INITIAL_BALANCE:-10000.00000000}
+      BITREX_BOOTSTRAP_SETTLEMENT_ASSET: ${BITREX_BOOTSTRAP_SETTLEMENT_ASSET:-USDT}
+      BITREX_TRADING_ENABLED: ${BITREX_TRADING_ENABLED:-true}
+      BITREX_TRADING_LOOP_INTERVAL_SECONDS: ${BITREX_TRADING_LOOP_INTERVAL_SECONDS:-5}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      # `/api/openapi.json` is served by the app itself, so a 200 proves the ASGI stack is up.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/openapi.json', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the browser bundle at BUILD time. Must be reachable FROM THE BROWSER,
+        # not merely from inside the container network.
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-http://localhost:8000/api}
+        NEXT_PUBLIC_DATA_MODE: ${PUBLIC_DATA_MODE:-api}
+        NEXT_PUBLIC_ALLOW_MOCK: ${PUBLIC_ALLOW_MOCK:-false}
+    image: bitrex-frontend:0.1.0
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  bitrex-pgdata:

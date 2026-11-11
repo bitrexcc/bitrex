@@ -1,0 +1,28 @@
+# Build context for the frontend image (see ./Dockerfile).
+
+# Reinstalled inside the image with `npm ci`.
+node_modules/
+.next/
+out/
+
+# Secrets and local configuration.
+.env
+.env.*
+!.env.example
+
+# Not needed to build the app.
+tests/
+coverage/
+change-requests/
+AGENTS.md
+Dockerfile
+.dockerignore
+
+# Caches and noise.
+.eslintcache
+*.tsbuildinfo
+.vercel/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

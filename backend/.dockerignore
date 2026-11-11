@@ -1,0 +1,38 @@
+# Build context for the backend image (see ./Dockerfile).
+# Keep this list tight: every excluded path is a smaller, safer image.
+
+# Secrets and local configuration — never baked into an image.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets.json
+
+# Python caches and local virtual environments.
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Not needed at run time.
+tests/
+tools/
+change-requests/
+AGENTS.md
+uv.lock
+Dockerfile
+.dockerignore
+
+# Editor / OS noise.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
