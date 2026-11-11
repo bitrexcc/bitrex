@@ -11,5 +11,6 @@ Rules (see backend/AGENTS.md section 3.1 and docs/ARCHITECTURE.md section 3):
 - No I/O. Time comes from an injected clock port, never from ``datetime.now()``.
 - Money and quantities use ``Decimal``. Never ``float``.
 
-This package is intentionally empty. Nothing here is implemented.
+Implemented today: ``exceptions``, ``value_objects``, ``ledger``, ``events``, ``state_machines``
+and ``entities``. Trading/position/margin policies are absent until the gating ADRs are decided.
 """

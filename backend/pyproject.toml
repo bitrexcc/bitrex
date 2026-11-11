@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "bitrex"
 version = "0.0.0"
-description = "Bitrex — crypto futures paper trading simulator (backend). Scaffold only: no application logic implemented."
+description = "Bitrex — crypto futures paper trading simulator (backend). Foundation slice: domain, ports, use cases, HTTP error contract."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "UNLICENSED" }
@@ -65,6 +65,9 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # asserts and dummy credentials in tests
+# Exception classes are named after the stable API error codes in docs/API.md section 3.2, so the
+# domain-to-HTTP mapping is one-to-one and obvious. An "Error" suffix would obscure that mapping.
+"src/bitrex/domain/exceptions.py" = ["N818"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["bitrex"]
@@ -98,6 +101,7 @@ ignore_missing_imports = true   # asyncpg ships no py.typed marker as of 0.30
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = ["--strict-markers", "--strict-config"]
 asyncio_mode = "auto"
 markers = [

@@ -2,10 +2,19 @@
 
 Python / FastAPI backend for the Bitrex crypto futures paper trading simulator.
 
-> **Status: scaffold only.** This directory contains the layer structure, tooling configuration, and an
-> import-boundary checker. There is **no** FastAPI application, no route, no database model, no
-> repository, no use case, and no trading logic. `src/bitrex/` contains four empty packages.
-> `uvicorn bitrex.presentation.app:app` will fail because `app` does not exist.
+> **Status: foundation slice — not a complete backend.**
+> Implemented and tested: the pure domain model (decimal policy, error registry, double-entry
+> ledger, event envelope, order state machine), the port catalogue, six use cases, the real
+> clock/UUIDv7/logging adapters, the HTTP error contract with correlation IDs, and
+> `GET /api/plans`.
+>
+> **Not implemented:** authentication and sessions, database persistence, migrations, market data,
+> orders, positions, fees, funding, margin, liquidation, admin user management, and every other
+> documented route. Each one is gated by a `DECISION REQUIRED` ADR — see
+> [`docs/proposals/2026-11-11-adr-decisions-required.md`](docs/proposals/2026-11-11-adr-decisions-required.md).
+>
+> `uvicorn bitrex.presentation.app:app` will fail: the module exposes a factory,
+> `create_app()`, not a module-level `app`, and no lifespan/DB is configured yet.
 
 ---
 
@@ -26,16 +35,16 @@ Python / FastAPI backend for the Bitrex crypto futures paper trading simulator.
 
 | Concern | Choice | Status |
 | --- | --- | --- |
-| Language | Python 3.12+ | declared |
-| Web framework | FastAPI | dependency declared, no app |
-| Validation | Pydantic v2 | dependency declared |
-| ORM | SQLAlchemy 2 (async) | dependency declared, no models |
-| Migrations | Alembic | dependency declared, no revisions |
-| Database | PostgreSQL 16+ | not connected |
-| Tests | pytest (+ pytest-asyncio) | configured, 0 tests |
-| Lint/format | Ruff | configured |
-| Types | mypy (strict on `src/bitrex`) | configured |
-| Packages | uv | declared |
+| Language | Python 3.12+ | in use |
+| Web framework | FastAPI | app factory + middleware + error handlers + 1 route |
+| Validation | Pydantic v2 | transport schemas for `GET /api/plans` and the error envelope |
+| ORM | SQLAlchemy 2 (async) | dependency declared, **no models** |
+| Migrations | Alembic | dependency declared, **no revisions** |
+| Database | PostgreSQL 16+ | **not connected** |
+| Tests | pytest (+ pytest-asyncio) | **143 tests, all passing** |
+| Lint/format | Ruff | clean |
+| Types | mypy (strict on `src/bitrex`) | clean, 35 files |
+| Packages | uv | declared; this session used `pip` (see below) |
 
 Authentication libraries are **deliberately absent** — the auth strategy is `DECISION REQUIRED`
 (`../docs/DECISIONS.md` ADR-017). They are added with that decision, not before it.
@@ -57,32 +66,15 @@ Presentation  ──▶  Application  ──▶  Domain
 | **Presentation** | `src/bitrex/presentation/` | FastAPI app, routes, schemas, auth dependencies, error mapping, DI wiring | Application, Domain, Presentation, third-party, Infrastructure **only in `wiring/`** |
 
 **Domain is pure.** No FastAPI, no SQLAlchemy, no Pydantic transport models, no DB drivers, no clock
-reads outside an injected `IClock`.
+reads and no id generation outside an injected port.
 
 **Infrastructure implements ports declared by inner layers.** Dependency inversion is the rule; a use
 case never knows a Postgres class exists.
 
-**Presentation is thin.** A handler validates, calls one use case, and maps the result or error. No
-business logic, no calculations, no repository access.
+**Presentation is thin.** A handler validates, calls one use case, and maps the result or error.
 
 Full rules and the dependency matrix: [`AGENTS.md`](AGENTS.md) §3–§4 ·
 [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §3.
-
----
-
-## Expected responsibilities
-
-When implemented, this backend will be the **sole authority** for:
-
-- authentication and session handling,
-- authorization, including the admin role on every `/api/admin/*` route,
-- every financial calculation: balances, margin, fees, funding, PnL, liquidation,
-- the virtual ledger (append-only, balances derived, corrections as compensating entries),
-- the event log (append-only, versioned payloads, correlation/causation),
-- entitlement and feature-flag evaluation,
-- market data ingestion through a provider port.
-
-The frontend will display these numbers; it will never compute them.
 
 ---
 
@@ -96,31 +88,53 @@ cp .env.example .env    # fill in local values (never commit .env)
 
 Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
+> **Environment note from this session.** `uv` was not available on the machine and the PyPI TLS
+> proxy was intermittent, so checks ran with a local CPython 3.13 interpreter that already had the
+> dependencies (`python -m ruff`, `python -m mypy`, `python -m pytest`). Two version differences
+> from `pyproject.toml` exist in that interpreter: FastAPI **0.103.2** (declared `>=0.115`) and
+> pytest **9.1.1** (declared `<9.0`). Both work, but `uv sync` is still the supported path.
+
+---
+
+## Running the app
+
+```python
+from bitrex.presentation.app import create_app
+
+app = create_app()  # or create_app(container) to inject a test container
+```
+
+`create_app()` returns a FastAPI instance with:
+`CorrelationIdMiddleware`, the four exception handlers, and the `/api/plans` router.
+`/docs`, `/redoc` and `/openapi.json` are intentionally disabled: ADR-004 requires every endpoint
+to be documented under `/api/`, and the OpenAPI mirror is generated once routes exist.
+
 ---
 
 ## Checks
 
 ```bash
+cd backend
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src
+uv run mypy
 uv run pytest
 uv run python scripts/check_architecture.py
 ```
 
-What runs **today**:
+Result of the last actual run in this session:
 
-| Command | Result today |
+| Command | Result |
 | --- | --- |
-| `python scripts/check_architecture.py` | **Passes** — no violations in an empty scaffold. It is a real AST-based check and will fail as soon as a layer rule is broken. Runs with the stdlib alone. |
-| `uv run ruff check .` | Runs; lints an almost-empty tree |
-| `uv run mypy src` | Runs; type-checks empty packages |
-| `uv run pytest` | Runs; collects **0 tests** |
-| `uv run alembic upgrade head` | No-op — no revisions exist |
-| `uv run uvicorn bitrex.presentation.app:app` | **Fails** — there is no app |
+| `ruff check .` | **All checks passed** |
+| `ruff format --check .` | **55 files already formatted** |
+| `mypy` | **Success: no issues found in 35 source files** |
+| `pytest` | **143 passed** |
+| `python scripts/check_architecture.py` | **OK: no layer violations** (domain=7, application=8, infrastructure=6, presentation=13, root=1) |
+| `alembic upgrade head` | Not run — no revisions exist |
+| `uvicorn ...` | Not run — no module-level `app` and no database configured |
 
-Do not report these as "the backend works". The only thing that is verified is that the boundary checker
-and linters run.
+Do not read this as "the backend works". Trading, auth, persistence and market data do not exist.
 
 ---
 
@@ -132,36 +146,39 @@ backend/
 ├── README.md
 ├── pyproject.toml             # deps, ruff, mypy, pytest
 ├── .env.example               # placeholders only
+├── docs/proposals/            # shared-contract proposals (not applied)
 ├── migrations/
 │   ├── README.md              # Alembic workflow; no revisions yet
 │   └── versions/              # empty
 ├── scripts/
 │   └── check_architecture.py  # layer boundary enforcement
 ├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── architecture/
+│   ├── fakes/                 # deterministic doubles for every port
+│   ├── unit/                  # domain, use cases, ports, error envelope
+│   ├── integration/           # HTTP surface over an in-process ASGI transport
+│   └── architecture/          # boundary check as a test
 └── src/bitrex/
-    ├── domain/                # empty package
-    ├── application/           # empty package
-    ├── infrastructure/        # empty package
-    └── presentation/          # empty package
+    ├── domain/                # exceptions, value_objects, ledger, events, state_machines, entities
+    ├── application/           # ports, dto, use_cases/
+    ├── infrastructure/        # config, clock, ids, observability, plans
+    └── presentation/          # app, middleware, errors, schemas/, routers/, wiring/
 ```
 
 ---
 
 ## Current limitations
 
-1. **No application.** No `app.py`, no routers, no lifespan, no middleware.
+1. **No authentication.** No hashing adapter, no tokens, no sessions, no `get_current_user`
+   (ADR-017).
 2. **No database access.** No SQLAlchemy models, no session factory, no Alembic revisions.
-3. **No authentication.** No hashing, no tokens, no sessions, no dependencies.
-4. **No domain model.** No `Order`, `Position`, `Money`, no invariants.
-5. **No ports.** The port catalogue in `../docs/ARCHITECTURE.md` §4.2 is a plan, not code.
-6. **No tests.** `pytest` collects zero items.
-7. **No ledger or event store.** Documented in `../docs/DATABASE.md`, not implemented.
-8. **Undecided business rules block implementation** — see `../docs/DECISIONS.md`. Position mode,
-   margin mode, fee model, funding, liquidation, quantity units, and authentication are all
-   `DECISION REQUIRED`.
+3. **No market data.** `IMarketDataProvider` is declared; no adapter exists (ADR-014).
+4. **No trading.** Orders, positions, fills, fees, funding, margin and liquidation are absent
+   (ADR-006/007/009/010/011/012/023/024).
+5. **One route only.** `GET /api/plans`. Every other documented endpoint is gated.
+6. **Admin endpoints absent.** Admin user management needs auth (ADR-017) and role provisioning
+   (ADR-022); `POST /api/admin/users/{userId}/roles` must not be implemented until ADR-022.
+7. **`GET /api/account/balance` is not served.** `equity`/`unrealizedPnl` need ADR-006/011, so
+   `GetDerivedBalance` returns only ledger-derived figures and stays unwired.
 
 ---
 
@@ -170,6 +187,7 @@ backend/
 | Document | Why |
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Backend-specific rules and layer responsibilities |
+| [`docs/proposals/2026-11-11-adr-decisions-required.md`](docs/proposals/2026-11-11-adr-decisions-required.md) | What is blocked and the decisions needed |
 | [`../docs/API.md`](../docs/API.md) | The contract to implement |
 | [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) | Layers, ports, ledger, events, replay |
 | [`../docs/DATABASE.md`](../docs/DATABASE.md) | Schema to persist into |

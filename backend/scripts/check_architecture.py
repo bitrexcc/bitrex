@@ -8,12 +8,15 @@ derives the layer from the file path, and validates each import against the depe
 Rules enforced
 --------------
 1. ``domain`` imports only ``bitrex.domain.*`` and the standard library.
-   It may not import ``application``, ``infrastructure``, ``presentation``, or any third-party package.
-2. ``application`` imports only ``bitrex.domain.*``, ``bitrex.application.*``, and the standard library.
-3. ``infrastructure`` may import ``domain``, ``application``, ``infrastructure``, stdlib, third-party.
-   It may not import ``presentation``.
+   It may not import ``application``, ``infrastructure``, ``presentation``, or any third-party
+   package.
+2. ``application`` imports only ``bitrex.domain.*``, ``bitrex.application.*``, and the standard
+   library.
+3. ``infrastructure`` may import ``domain``, ``application``, ``infrastructure``, stdlib,
+   third-party. It may not import ``presentation``.
 4. ``presentation`` may import ``domain``, ``application``, ``presentation``, stdlib, third-party.
-   It may import ``infrastructure`` ONLY from modules inside ``presentation/wiring/`` (composition root).
+   It may import ``infrastructure`` ONLY from modules inside ``presentation/wiring/``
+   (composition root).
 5. Framework packages are forbidden inside ``domain`` and ``application`` even if they are not
    ``bitrex`` packages (defence in depth; covered by rule 1/2 but reported with a clearer message).
 
@@ -106,7 +109,10 @@ def find_source_root() -> Path:
 
 
 def layer_of(module: tuple[str, ...]) -> str:
-    """Return the layer for a module's dotted parts, e.g. ('bitrex','domain','orders') -> 'domain'."""
+    """Return the layer for a module's dotted parts.
+
+    For example, ``('bitrex', 'domain', 'orders')`` maps to ``'domain'``.
+    """
     if len(module) >= 2 and module[1] in LAYERS:
         return module[1]
     return "root"
@@ -126,7 +132,8 @@ def resolve_relative(
 ) -> str | None:
     """Resolve a relative import to an absolute dotted module name.
 
-    ``module`` is the importing module's own dotted parts, ``is_package`` is True for ``__init__.py``.
+    ``module`` is the importing module's own dotted parts, ``is_package`` is True for
+    ``__init__.py``.
     ``level`` is the number of leading dots. Returns ``None`` if the import escapes the package.
     """
     if level <= 0:
@@ -273,8 +280,10 @@ def check_module(path: Path, source_root: Path) -> list[Violation]:
             continue
 
         # Rule 4: presentation -> infrastructure only from the composition root.
-        if layer == "presentation" and target_layer == "infrastructure" and not in_wiring(
-            path, source_root
+        if (
+            layer == "presentation"
+            and target_layer == "infrastructure"
+            and not in_wiring(path, source_root)
         ):
             violations.append(
                 Violation(
@@ -309,7 +318,10 @@ def main() -> int:
         counts[layer] = counts.get(layer, 0) + 1
 
     scanned = ", ".join(f"{layer}={counts.get(layer, 0)}" for layer in (*LAYERS, "root"))
-    print(f"check_architecture: scanned {len(modules)} module(s) under {source_root.name}/ ({scanned})")
+    print(
+        f"check_architecture: scanned {len(modules)} module(s) "
+        f"under {source_root.name}/ ({scanned})"
+    )
 
     if violations:
         print(f"\nFAILED: {len(violations)} layer violation(s)\n", file=sys.stderr)

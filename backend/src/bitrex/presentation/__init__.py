@@ -1,7 +1,8 @@
 """Presentation layer.
 
 Reserved for the FastAPI application setup, API routes under ``/api/``, request/response schemas,
-authentication and authorization dependencies, error-to-HTTP mapping, and dependency injection wiring.
+authentication and authorization dependencies, error-to-HTTP mapping, and dependency injection
+wiring.
 
 Rules (see backend/AGENTS.md section 3.4 and docs/ARCHITECTURE.md section 3):
 
@@ -13,5 +14,7 @@ Rules (see backend/AGENTS.md section 3.4 and docs/ARCHITECTURE.md section 3):
 - Every ``/api/admin/`` route must enforce the admin role as a dependency. Hiding a route in the
   frontend is not authorization.
 
-This package is intentionally empty: there is no ``app.py`` and no router. Nothing here is implemented.
+Implemented today: the app factory, correlation-ID middleware, the error envelope, and
+``GET /api/plans``. No other route is wired: every remaining documented endpoint is gated by an
+unresolved ADR.
 """
