@@ -123,12 +123,31 @@ Restore into a fresh volume with `gunzip -c … | docker compose exec -T db psql
 
 ## Verification status
 
-Be precise about what has and has not been proven for this stack:
+Be precise about what has and has not been proven for this stack.
 
-- `backend`: `ruff check`, `mypy --strict` (97 files) and the unit test suite pass locally. The
-  integration tests require a live PostgreSQL and fail without one — that is the gap this stack
-  closes, not a code defect.
-- `frontend`: builds and serves through `next start` inside the image; the image has not been
-  exercised against a live backend end-to-end.
-- The compose file itself has not been booted on a Docker host from this environment (no Docker
-  daemon available). Treat the first `docker compose up --build` as the real smoke test.
+**Backend** (run locally, Python 3.13, against the merged `main` tree):
+
+- `ruff check .` — clean.
+- `mypy` strict over `src`, `tools`, `tests` — clean, 97 source files.
+- `pytest` — **42 passed, 27 errors**. Every error is `psycopg.OperationalError`: the integration
+  suite needs a live PostgreSQL. That is the gap this stack closes, not a code defect.
+- The container's exact target imports and builds: `bitrex.presentation.app:app` → a `FastAPI`
+  instance with 39 routes and `openapi_url == "/api/openapi.json"`, which is the URL the backend
+  healthcheck probes.
+- Production validation was exercised with placeholder secrets and correctly refused to start,
+  reporting all four problems at once.
+
+**Frontend** (same inputs the image builds from, run outside the image):
+
+- `npm ci` — 529 packages, clean.
+- `next build` — succeeded in 40 s, 23 routes, TypeScript check passed.
+- `next start` — served `HTTP 200`; `/login` rendered `<title>Bitrex — crypto futures paper
+  trading</title>`.
+- `vitest run` — 27 tests passed in 6 files. `eslint .` — clean.
+
+**Not verified here:**
+
+- Neither image was built and the stack was never booted: this environment has no running Docker
+  daemon. Treat the first `docker compose up --build` as the real smoke test.
+- The frontend has not been exercised against a live backend, so the browser-to-API path
+  (`PUBLIC_API_BASE_URL`, CORS, refresh-cookie flow) is still untested end-to-end.
